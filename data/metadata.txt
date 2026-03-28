@@ -1,0 +1,24 @@
+#Information
+Project: Identification of detoxification genes and bacterial species from
+Aedes aegypti mosquitoes (Whole genome assembly)
+Organism: Aedes aegypti
+Online Strain: Liverpool strain
+Reference : AaegL5.0 (latest GCF_002204515.2
+Strain usually in Lubbock: Rockefeller strain
+
+#Data origin
+Sample origin: Field collected mosquitoes in Lubbock
+Coverage after trimming calculation: 3.33X
+#Not the best coverage very low for de no assembly
+
+#Sequencing information
+Sequencing platform: Illumina
+Read type: Paired end
+original coverage: 10X
+Read length : highest for these samples 160bp
+
+#Estimated genome size
+Expected genome size for Ae. aegypti genome is 1.25 to 1.38 billion base pairs (Gbp). It is known to have 
+highly repetitive regions
+
+

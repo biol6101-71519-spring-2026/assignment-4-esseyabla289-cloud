@@ -5,6 +5,8 @@
 # Results and intermediate files
 results/
 logs/
+logs2/
+results2/
 
 # Data files (too large for git)
 data/
