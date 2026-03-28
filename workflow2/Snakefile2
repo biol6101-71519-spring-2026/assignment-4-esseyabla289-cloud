@@ -1,0 +1,165 @@
+#Snakemake workflow for de novo genome assembly
+#Assignment 4 - BIOL-6101
+
+#Build your workflow here by adding rules for:
+#1. Quality control of raw reads (fastqc, multiqc)
+#2. Read preprocessing/filtering (if needed) (not needed because samples were already trimmed with trimmotic)
+#3. Genome assembly (SPAdes)
+#4. Assembly quality assessment (QUAST, BUSCO)
+#5. Visualization and reporting 
+
+#Refer to the README.md for detailed instructions and examples."""
+
+
+configfile: "../config2/config2.yaml"
+samples = config["samples"]
+
+
+# ============================================================================
+# Your rules go here
+# ============================================================================
+rule all:
+    input:
+        expand("../results2/qc/raw/{sample}_R1_fastqc.html", sample=samples),
+        expand("../results2/qc/raw/{sample}_R2_fastqc.html", sample=samples),
+        "../results2/qc/raw/multiqc_report.html",
+
+        #genome assembly
+        expand("../results2/assembly/{sample}/contigs.fasta", sample=samples),
+        expand("../results2/assembly/{sample}/assembly_graph_with_scaffolds.gfa", sample=samples),
+
+        #assembly quality assessment
+        expand("../results2/qc/assembly/{sample}/quast/report.html", sample=samples),
+        expand("../results2/qc/assembly/{sample}/busco_report/short_summary.specific.diptera_odb10.busco_report.txt", sample=samples),
+
+        #visualization and reporting
+        expand("../results2/plots/{sample}_contigs_length_distribution.png", sample=samples),
+        #bunsco
+        "../results2/plots/busco_plot.png",
+
+#Fastqc rule
+rule fastqc:
+    input:
+        r1 = "../data/sub_raw_reads/{sample}_R1.fastq.gz",
+        r2 = "../data/sub_raw_reads/{sample}_R2.fastq.gz"
+    output:
+        "../results2/qc/raw/{sample}_R1_fastqc.html",
+        "../results2/qc/raw/{sample}_R2_fastqc.html"
+    conda:        
+         "envs/fastqc.yaml"
+    log:
+        "../logs2/fastqc/{sample}.log"
+    threads: 4
+    shell:  
+        "fastqc {input.r1} {input.r2} -o ../results2/qc/raw/"
+
+
+#Multiqc rule
+rule multiqc:
+    input:
+        expand("../results2/qc/raw/{sample}_R1_fastqc.html", sample=samples),
+        expand("../results2/qc/raw/{sample}_R2_fastqc.html", sample=samples)    
+    output:
+        "../results2/qc/raw/multiqc_report.html"
+    conda:
+        "envs/multiqc.yaml"
+    log:
+        "../logs2/multiqc/multiqc.log"
+    threads: 4
+    shell:
+        "multiqc ../results2/qc/raw/ -o ../results2/qc/raw/ 2> {log}"
+
+
+#spades assembly rule. Used these samples because they are already trimmed with trimmomatic
+rule spades:
+    input:
+        r1 = "../data/sub_raw_reads/{sample}_R1.fastq.gz",
+        r2 = "../data/sub_raw_reads/{sample}_R2.fastq.gz"
+    output:
+        "../results2/assembly/{sample}/contigs.fasta",
+        "../results2/assembly/{sample}/assembly_graph_with_scaffolds.gfa"
+    conda:
+        "envs/spades.yaml"
+    log:
+        "../logs2/spades/{sample}.log"
+    threads: 16
+    resources:
+        mem_mb=32000
+    shell:
+        """
+        spades.py \
+        -1 {input.r1} \
+        -2 {input.r2} \
+        -o ../results2/assembly/{wildcards.sample} \
+        --threads {threads}
+        """
+
+#quast rule
+rule quast:
+    input:
+        "../results2/assembly/{sample}/contigs.fasta"
+    output:
+        "../results2/qc/assembly/{sample}/quast/report.html"
+    conda:
+        "envs/quast.yaml"
+    threads: 4
+    log:
+        "../logs2/quast/{sample}.log"
+    shell:
+        "quast.py {input} -o ../results2/qc/assembly/{wildcards.sample}/quast --threads {threads}"
+
+#busco rule
+rule busco:
+    input:
+        "../results2/assembly/{sample}/contigs.fasta"
+    output:
+        "../results2/qc/assembly/{sample}/busco_report/short_summary.specific.diptera_odb10.busco_report.txt"
+    conda:      
+        "envs/busco.yaml"  
+    log:
+        "../logs2/busco/{sample}.log" 
+    threads: 4
+    shell:
+        """
+        busco -i {input} \
+        -l diptera_odb10 \
+        -m genome \
+        -o ../results2/qc/assembly/{wildcards.sample}/busco_report \
+        --cpu {threads} \
+        -f 2> {log}
+        """
+
+#visualization using bandage
+rule bandage:
+    input:
+        "../results2/assembly/{sample}/assembly_graph_with_scaffolds.gfa"
+    output:
+        "../results2/plots/{sample}_contigs_length_distribution.png"
+    conda:
+        "envs/bandage.yaml"
+    log:
+        "../logs2/bandage/{sample}.log"
+    shell:
+        """
+        Bandage image {input} {output} 2> {log}
+        """
+
+rule busco_plot:
+    input:
+        s1 = "../results2/qc/assembly/2_S2_L001n/busco_report/short_summary.specific.diptera_odb10.busco_report.json",
+        s2 = "../results2/qc/assembly/3_S3_L001n/busco_report/short_summary.specific.diptera_odb10.busco_report.json"
+    output:
+        "../results2/plots/busco_plot.png"
+    conda:
+        "envs/busco.yaml"
+    log:
+        "../logs2/plots/busco_plot.log"
+    shell:
+        """
+        mkdir -p ../results2/qc/busco_summaries
+        cp {input.s1} ../results2/qc/busco_summaries/short_summary.specific.diptera_odb10.2_S2_L001n.json
+        cp {input.s2} ../results2/qc/busco_summaries/short_summary.specific.diptera_odb10.3_S3_L001n.json
+        busco --plot ../results2/qc/busco_summaries/ --quiet 2> {log}
+        mv ../results2/qc/busco_summaries/busco_figure.png {output}
+        """
+
